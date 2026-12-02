@@ -5,7 +5,9 @@ const API_URL = import.meta.env.VITE_API_URL
 
 function Notes() {
   const [notes, setNotes] = useState([])
-  
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
   const [form, setForm] = useState(() => {
     const saved = localStorage.getItem('draft')
     return saved ? JSON.parse(saved) : { title: '', body: '' }
@@ -13,14 +15,27 @@ function Notes() {
 
   const [search, setSearch] = useState('')
   const titleRef = useRef(null)
-  
+
   useEffect(() => {
+    let ignore = false
+
     async function loadNotes() {
-      const res = await fetch(API_URL + '/notes')
-      const data = await res.json()
-      setNotes(data)
+      try {
+        const res = await fetch(API_URL + '/notes')
+        if (!res.ok) {
+          throw new Error('The server answered ' + res.status)
+        }
+        const data = await res.json()
+        if (!ignore) setNotes(data)
+      } catch (err) {
+        if (!ignore) setError(err.message)
+      }
+      if (!ignore) setLoading(false)
     }
     loadNotes()
+    return () => {
+      ignore = true
+    }
   }, [])
 
   useEffect(() => {
@@ -50,7 +65,7 @@ function Notes() {
     setNotes(notes.filter((note) => note.id !== id));
   }, [notes])
 
-  
+
   const searchNotes = useMemo(() => {
     return notes.filter((note) =>
       note.title.toLowerCase().includes(search.toLowerCase())
@@ -109,12 +124,14 @@ function Notes() {
               key={note.id}
               className="relative min-h-32 bg-white px-6 py-5 shadow-[0_2px_4px_0_rgba(0,0,0,0.2),0_25px_50px_0_rgba(0,0,0,0.1)]"
             >
-              <NoteCard id={note.id} title={note.title} body={note.body} onDelete={handleDelete}/>
+              <NoteCard id={note.id} title={note.title} body={note.body} onDelete={handleDelete} />
             </li>
           ))}
         </ul>
 
-        {searchNotes.length === 0 && (
+        {loading && <p className="text-lg text-[#949494]">Loading notes...</p>}
+        {error && <p className="text-lg text-[#b83f45]">{error}</p>}
+        {!loading && !error && searchNotes.length === 0 && (
           <p className="text-lg text-[#949494]">No notes found</p>
         )}
 
